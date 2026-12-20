@@ -599,6 +599,18 @@ async def check_code(m: Message, state: FSMContext):
     await m.answer(card(c, lang), reply_markup=back_kb(lang))
 
 
+async def group_admins(handler, event, data):
+    """Усі учасники адмін-групи автоматично мають права адміністратора."""
+    msg = event.message if isinstance(event, CallbackQuery) else event
+    if msg and getattr(msg, "chat", None) and msg.chat.id == ADMIN_CHAT_ID and event.from_user:
+        ADMIN_IDS.add(event.from_user.id)
+    return await handler(event, data)
+
+
+router.message.outer_middleware(group_admins)
+router.callback_query.outer_middleware(group_admins)
+
+
 # ---------- Адміністрація (українською)
 def is_admin(uid):
     return uid in ADMIN_IDS
