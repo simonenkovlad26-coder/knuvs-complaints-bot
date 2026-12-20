@@ -21,6 +21,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (CallbackQuery, FSInputFile, InlineKeyboardButton,
                            InlineKeyboardMarkup, Message)
+from aiogram.exceptions import TelegramMigrateToChat
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -540,7 +541,13 @@ async def send(cb: CallbackQuery, state: FSMContext, bot: Bot):
     _sent_times[cb.from_user.id].append(time.time())
 
     try:
-        msg = await bot.send_message(ADMIN_CHAT_ID, card(c, "uk", for_admin=True), reply_markup=admin_kb(cid, anon))
+        global ADMIN_CHAT_ID
+        try:
+            msg = await bot.send_message(ADMIN_CHAT_ID, card(c, "uk", for_admin=True), reply_markup=admin_kb(cid, anon))
+        except TelegramMigrateToChat as e:  # група стала супергрупою — новий ID
+            ADMIN_CHAT_ID = e.migrate_to_chat_id
+            logging.warning("Адмін-група стала супергрупою, новий ID: %s", ADMIN_CHAT_ID)
+            msg = await bot.send_message(ADMIN_CHAT_ID, card(c, "uk", for_admin=True), reply_markup=admin_kb(cid, anon))
         if c["file_id"]:
             sender = bot.send_photo if c["file_type"] == "photo" else bot.send_document
             await sender(ADMIN_CHAT_ID, c["file_id"], caption=f"📎 До №{cid}", reply_to_message_id=msg.message_id)
